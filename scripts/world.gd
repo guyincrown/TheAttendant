@@ -15,6 +15,7 @@ var ambient_player: AudioStreamPlayer
 
 func _ready() -> void:
     randomize()
+    process_mode = Node.PROCESS_MODE_PAUSABLE
     _build_environment()
     _build_architecture()
     _build_furniture()

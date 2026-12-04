@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 const WALK_SPEED := 3.25
-const LOOK_SENSITIVITY := 0.0032
+const DEFAULT_LOOK_SENSITIVITY := 0.0032
 const GRAVITY := 18.0
 
 var camera: Camera3D
@@ -11,6 +11,10 @@ var flashlight: SpotLight3D
 var interaction_ray: RayCast3D
 var prompt_label: Label
 var mobile_layer: CanvasLayer
+var mobile_buttons: Dictionary = {}
+var drag_control_index := -1
+var drag_control_name := ""
+var touch_positions: Dictionary = {}
 
 func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not OS.has_feature("mobile") else Input.MOUSE_MODE_VISIBLE
@@ -80,7 +84,10 @@ func _make_mobile_controls() -> void:
 func _add_mobile_button(action: String, at: Vector2, texture_path: String, radius: float) -> void:
     var button := TouchScreenButton.new()
     button.action = action
-    button.position = at
+    button.position = Vector2(GameSettings.control_positions.get(action, at))
+    button.scale = Vector2.ONE * GameSettings.ui_scale
+    button.modulate.a = GameSettings.control_opacity
+    mobile_buttons[action] = button
     button.texture_normal = load(texture_path)
     button.texture_pressed = load(texture_path)
     button.shape = CircleShape2D.new()
@@ -89,8 +96,32 @@ func _add_mobile_button(action: String, at: Vector2, texture_path: String, radiu
     mobile_layer.add_child(button)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
     var screen := get_viewport().get_visible_rect().size
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            touch_positions[event.index] = event.position
+            if GameSettings.customize_controls:
+                for action in mobile_buttons:
+                    var btn: TouchScreenButton = mobile_buttons[action]
+                    if event.position.distance_to(btn.global_position) < 72.0 * GameSettings.ui_scale:
+                        drag_control_index = event.index
+                        drag_control_name = action
+                        return
+        else:
+            touch_positions.erase(event.index)
+            if event.index == drag_control_index:
+                GameSettings.control_positions[drag_control_name] = mobile_buttons[drag_control_name].position
+                GameSettings.save_settings()
+                drag_control_index = -1
+                drag_control_name = ""
+                return
+    elif event is InputEventScreenDrag and event.index == drag_control_index:
+        var b: TouchScreenButton = mobile_buttons[drag_control_name]
+        b.position += event.relative
+        b.position.x = clamp(b.position.x, 40.0, screen.x - 40.0)
+        b.position.y = clamp(b.position.y, 40.0, screen.y - 40.0)
+        return
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         _look(event.relative)
     elif event is InputEventScreenTouch:
@@ -106,8 +137,8 @@ func _unhandled_input(event: InputEvent) -> void:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _look(delta: Vector2) -> void:
-    rotate_y(-delta.x * LOOK_SENSITIVITY)
-    pitch = clamp(pitch - delta.y * LOOK_SENSITIVITY, -1.30, 1.30)
+    rotate_y(-delta.x * GameSettings.look_sensitivity)
+    pitch = clamp(pitch - delta.y * GameSettings.look_sensitivity, -1.30, 1.30)
     camera.rotation.x = pitch
 
 func _physics_process(delta: float) -> void:
