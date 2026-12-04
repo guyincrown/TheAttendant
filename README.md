@@ -64,3 +64,11 @@ Termux can manage source files and Git, but does not replace Godot's editor, exp
 - No internet permission is configured by this project.
 - Keep signing keys private.
 - Play Protect warnings cannot be guaranteed away for sideloaded apps.
+
+## v0.3 mobile-control patch
+
+- Adds visible, custom-drawn touch controls for movement, interaction and flashlight.
+- Separates the right-side look gesture from the lower-right action buttons so pressing USE/LIGHT does not also rotate the camera.
+- Keeps keyboard/mouse controls available for desktop testing.
+
+This is still an in-development Episode 01 foundation, not a finished release APK. The project has not been run through the Godot editor/export pipeline in this environment; open it in Godot 4.3+ and test the controls on-device before treating the build as verified.

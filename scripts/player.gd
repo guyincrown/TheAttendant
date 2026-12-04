@@ -65,43 +65,41 @@ func _build_prompt() -> void:
 
 func _make_mobile_controls() -> void:
     mobile_layer = CanvasLayer.new()
+    mobile_layer.name = "MobileControls"
     add_child(mobile_layer)
-    var actions := ["move_forward","move_left","move_back","move_right"]
-    var positions := [Vector2(96,-158),Vector2(25,-94),Vector2(96,-94),Vector2(167,-94)]
-    for i in range(actions.size()):
-        var button := TouchScreenButton.new()
-        button.action = actions[i]
-        button.position = Vector2(112, get_viewport().get_visible_rect().size.y - 100) + positions[i]
-        var shape := CircleShape2D.new()
-        shape.radius = 31.0
-        button.shape = shape
-        mobile_layer.add_child(button)
-    _add_mobile_action("USE", Vector2(-105,-112), "interact")
-    _add_mobile_action("LIGHT", Vector2(-105,-42), "flashlight")
+    var screen := get_viewport().get_visible_rect().size
+    # Large, visible directional controls on the lower-left side.
+    _add_mobile_button("move_forward", Vector2(112, screen.y - 166), "res://assets/ui/control_up.png", 34.0)
+    _add_mobile_button("move_left", Vector2(48, screen.y - 102), "res://assets/ui/control_left.png", 34.0)
+    _add_mobile_button("move_back", Vector2(112, screen.y - 102), "res://assets/ui/control_down.png", 34.0)
+    _add_mobile_button("move_right", Vector2(176, screen.y - 102), "res://assets/ui/control_right.png", 34.0)
+    # Action controls sit at the lower-right; the upper-right remains a dedicated look zone.
+    _add_mobile_button("interact", Vector2(screen.x - 82, screen.y - 104), "res://assets/ui/control_use.png", 38.0)
+    _add_mobile_button("flashlight", Vector2(screen.x - 82, screen.y - 190), "res://assets/ui/control_light.png", 34.0)
 
-func _add_mobile_action(label_text: String, offset: Vector2, action: String) -> void:
+func _add_mobile_button(action: String, at: Vector2, texture_path: String, radius: float) -> void:
     var button := TouchScreenButton.new()
     button.action = action
-    button.position = Vector2(get_viewport().get_visible_rect().size.x - 70, get_viewport().get_visible_rect().size.y - 70) + offset
-    var shape := CircleShape2D.new()
-    shape.radius = 29.0
-    button.shape = shape
+    button.position = at
+    button.texture_normal = load(texture_path)
+    button.texture_pressed = load(texture_path)
+    button.shape = CircleShape2D.new()
+    button.shape.radius = radius
+    button.visibility_mode = TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
     mobile_layer.add_child(button)
-    var label := Label.new()
-    label.text = label_text
-    label.position = button.position - Vector2(25,10)
-    label.add_theme_font_size_override("font_size", 12)
-    mobile_layer.add_child(label)
+
 
 func _unhandled_input(event: InputEvent) -> void:
+    var screen := get_viewport().get_visible_rect().size
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         _look(event.relative)
-    elif event is InputEventScreenTouch and event.pressed:
-        if event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
-            _look(Vector2.ZERO)
-    elif event is InputEventScreenDrag:
-        if event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
-            _look(event.relative)
+    elif event is InputEventScreenTouch:
+        if event.pressed and event.position.x > screen.x * 0.42 and event.position.y < screen.y * 0.72:
+            touch_look_id = event.index
+        elif not event.pressed and event.index == touch_look_id:
+            touch_look_id = -1
+    elif event is InputEventScreenDrag and event.index == touch_look_id:
+        _look(event.relative)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
@@ -137,7 +135,7 @@ func _update_interaction_prompt() -> void:
     if interaction_ray.is_colliding():
         var target := interaction_ray.get_collider()
         if target and target.is_in_group("interactables"):
-            prompt_label.text = "[ E ]  INTERACT"
+            prompt_label.text = "[ E / USE ]  INTERACT"
             return
     prompt_label.text = ""
 
