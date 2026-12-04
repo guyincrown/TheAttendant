@@ -49,7 +49,6 @@ jobs:
           mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/TheAttendant.apk
           test -s build/TheAttendant.apk
-          file build/TheAttendant.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
