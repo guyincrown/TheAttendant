@@ -1,0 +1,48 @@
+name: Build The Attendant Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Export Android APK
+    runs-on: ubuntu-24.04
+
+    container:
+      image: barichello/godot-ci:4.3
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Verify Android build tools
+        run: |
+          godot --version
+          test -f /root/debug.keystore
+          test -d /root/.local/share/godot/export_templates/4.3.stable
+
+      - name: Import project
+        run: |
+          godot --headless --editor --path . --quit
+
+      - name: Export APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/TheAttendant.apk
+          test -s build/TheAttendant.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheAttendant-APK
+          path: build/TheAttendant.apk
+          if-no-files-found: error
+          retention-days: 14
