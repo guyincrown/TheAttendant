@@ -42,7 +42,9 @@ func save_settings() -> void:
 func _apply_audio() -> void:
     var bus := AudioServer.get_bus_index("Master")
     if bus >= 0:
-        AudioServer.set_bus_volume_linear(bus, master_volume)
+        master_volume = clampf(master_volume, 0.0, 1.0)
+        AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(master_volume, 0.0001)))
+        AudioServer.set_bus_mute(bus, master_volume <= 0.0)
 
 func reset_settings() -> void:
     look_sensitivity = 0.0032

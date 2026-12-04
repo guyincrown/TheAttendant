@@ -2,8 +2,7 @@ name: Build The Attendant Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +12,6 @@ jobs:
   build-android:
     name: Export Android APK
     runs-on: ubuntu-24.04
-
     container:
       image: barichello/godot-ci:4.3
 
@@ -23,23 +21,37 @@ jobs:
         with:
           lfs: true
 
-      - name: Verify Android build tools
+      - name: Configure Godot Android tools for Actions user
+        shell: bash
         run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
+          cp -a /root/.config/godot/. "$HOME/.config/godot/"
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
+          test -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java
+          test -x /usr/lib/android-sdk/platform-tools/adb
+          grep -E 'java_sdk_path|android_sdk_path' "$HOME/.config/godot/editor_settings-4.3.tres"
           godot --version
-          test -f /root/debug.keystore
-          test -d /root/.local/share/godot/export_templates/4.3.stable
+          java -version
 
-      - name: Import project
+      - name: Import project and check scripts
+        shell: bash
         run: |
+          set -euxo pipefail
           godot --headless --editor --path . --quit
 
-      - name: Export APK
+      - name: Export debug APK
+        shell: bash
         run: |
+          set -euxo pipefail
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/TheAttendant.apk
           test -s build/TheAttendant.apk
+          file build/TheAttendant.apk
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: TheAttendant-APK

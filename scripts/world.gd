@@ -147,6 +147,7 @@ func _build_furniture() -> void:
 func _build_exit() -> void:
     var frame_mat := _plain(Color(0.09,0.085,0.075))
     var door_mat := _plain(Color(0.12,0.105,0.085))
+    var handle_mat := _plain(Color(0.20, 0.21, 0.20), 0.42, 0.55)
     _box(self, Vector3(-1.15, 1.45, -11.62), Vector3(0.18, 2.9, 0.5), frame_mat, "ExitFrameLeft")
     _box(self, Vector3(1.15, 1.45, -11.62), Vector3(0.18, 2.9, 0.5), frame_mat, "ExitFrameRight")
     _box(self, Vector3(0, 2.9, -11.62), Vector3(2.3, 0.18, 0.5), frame_mat, "ExitFrameTop")
@@ -167,7 +168,7 @@ func _build_exit() -> void:
     shape.size = Vector3(2.1, 2.75, 0.16)
     collision.shape = shape
     door.add_child(collision)
-    _box(self, Vector3(0.72, 1.4, -11.42), Vector3(0.08, 0.28, 0.08), metal, "DoorHandle", false)
+    _box(self, Vector3(0.72, 1.4, -11.42), Vector3(0.08, 0.28, 0.08), handle_mat, "DoorHandle", false)
 
 func _build_key() -> void:
     var key := Area3D.new()
