@@ -50,6 +50,10 @@ var _toast_tween = null
 var _obj_tween = null
 var controls = []
 var _ctl_root = null
+var ctl_screen = null
+var note_scroll = null
+var inv_tabs = null
+var centers = []
 
 func _ready():
 	layer = 10
@@ -69,24 +73,28 @@ func _ready():
 	_layout()
 	_on_obj(Game.objective)
 
-func _circle(sz, alpha, border = Color(0.7, 0.2, 0.2, 0.9)):
+func _circle(sz, alpha, border = Color(0.75, 0.18, 0.15, 0.95)):
 	var p = Panel.new()
 	var s = StyleBoxFlat.new()
 	s.bg_color = Color(0.04, 0.03, 0.03, alpha)
 	s.border_color = border
-	s.set_border_width_all(3)
-	s.set_corner_radius_all(int(sz / 2))
+	s.set_border_width_all(4)
+	s.set_corner_radius_all(0)
 	p.add_theme_stylebox_override("panel", s)
 	p.size = Vector2(sz, sz)
 	p.custom_minimum_size = Vector2(sz, sz)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
-func _lbl(text, size = 22, color = UI.IVORY):
+func _lbl(text, size = 30, color = UI.IVORY, heading = false, outline = true):
 	var l = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	if heading: l.add_theme_font_override("font", UI.head())
+	if outline:
+		l.add_theme_constant_override("outline_size", 8)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -142,42 +150,39 @@ func _build():
 	_ctl_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ctl_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_ctl_root)
-	joy_base = _circle(190, 0.35)
-	joy_knob = _circle(84, 0.6)
+	joy_base = _circle(200, 0.35)
+	joy_knob = _circle(84, 0.7)
 	_ctl_root.add_child(joy_base)
 	_ctl_root.add_child(joy_knob)
-	for n in [["interact", "USE", 76], ["sprint", "RUN", 56], ["crouch", "DUCK", 52], ["light", "LIGHT", 52], ["inv", "ITEMS", 40], ["pause", "II", 34]]:
-		var b = _circle(n[2] * 2, 0.45)
-		var l = _lbl(n[1], 18 if n[2] > 45 else 14)
-		l.set_anchors_preset(Control.PRESET_FULL_RECT)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		b.add_child(l)
+	for n in Game.TOUCH_DEF.keys():
+		var b = UI.touch_button(Game.TOUCH_DEF[n][0], Game.TOUCH_DEF[n][1])
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_ctl_root.add_child(b)
-		btns[n[0]] = b
+		btns[n] = b
 	# stamina
 	stam = _rect(Color(0.8, 0.75, 0.6, 0.6))
 	stam.size = Vector2(200, 4)
 	root.add_child(stam)
 	# text elements
-	prompt = _lbl("", 26)
+	prompt = _lbl("", 38)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt)
 	var dot = _rect(Color(1, 1, 1, 0.5))
 	dot.size = Vector2(4, 4)
 	dot.name = "dot"
 	root.add_child(dot)
-	objective = _lbl("", 20, Color(0.85, 0.8, 0.65))
+	objective = _lbl("", 28, Color(0.92, 0.86, 0.62))
 	objective.position = Vector2(30, 24)
+	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(objective)
-	toast = _lbl("", 24, Color(0.95, 0.9, 0.7))
+	toast = _lbl("", 36, Color(0.97, 0.92, 0.7))
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.modulate.a = 0.0
 	root.add_child(toast)
 	sub_panel = PanelContainer.new()
-	sub_panel.add_theme_stylebox_override("panel", UI.sbox(Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 0, 12))
+	sub_panel.add_theme_stylebox_override("panel", UI.sbox(Color(0, 0, 0, 0.78), Color(0, 0, 0, 0), 0, 16))
 	sub_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sub = _lbl("", 24)
+	sub = _lbl("", 32, UI.IVORY, false, false)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub_panel.add_child(sub)
@@ -189,7 +194,7 @@ func _build():
 	root.add_child(lb_top)
 	root.add_child(lb_bot)
 	# card + fade + death
-	card = _lbl("", 40)
+	card = _lbl("", 68, UI.IVORY, true)
 	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -199,13 +204,21 @@ func _build():
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade.color.a = 0.0
 	root.add_child(fade)
-	death_lbl = _lbl("", 54, Color(0.7, 0.08, 0.08))
+	death_lbl = _lbl("", 96, Color(0.75, 0.1, 0.1), true)
 	death_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	death_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	death_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	death_lbl.modulate.a = 0.0
 	root.add_child(death_lbl)
 	_build_panels()
+
+func _centered(panel):
+	var cc = CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc.add_child(panel)
+	root.add_child(cc)
+	centers.append(cc)
 
 func _build_panels():
 	# note
@@ -214,26 +227,29 @@ func _build_panels():
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	note_panel.add_child(v)
-	note_title = _lbl("", 28, Color(0.8, 0.2, 0.2))
+	note_title = _lbl("", 44, Color(0.85, 0.2, 0.18), true, false)
+	note_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(note_title)
-	note_body = _lbl("", 24)
+	note_scroll = ScrollContainer.new()
+	note_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(note_scroll)
+	note_body = _lbl("", 30, UI.IVORY, false, false)
 	note_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note_body.custom_minimum_size = Vector2(620, 0)
-	note_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(note_body)
-	v.add_child(UI.button("Close", close_note, 200))
-	root.add_child(note_panel)
+	note_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note_body.mouse_filter = Control.MOUSE_FILTER_PASS
+	note_scroll.add_child(note_body)
+	v.add_child(UI.button("Close", close_note, 300))
+	_centered(note_panel)
 	# inventory
 	inv_panel = PanelContainer.new()
 	inv_panel.visible = false
 	var iv = VBoxContainer.new()
 	inv_panel.add_child(iv)
-	iv.add_child(_lbl("ITEMS & NOTES", 28, Color(0.8, 0.2, 0.2)))
+	iv.add_child(_lbl("ITEMS AND NOTES", 44, Color(0.85, 0.2, 0.18), true, false))
 	var hb = HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 14)
+	hb.add_theme_constant_override("separation", 16)
 	iv.add_child(hb)
 	var tabs = TabContainer.new()
-	tabs.custom_minimum_size = Vector2(330, 280)
 	inv_items = ItemList.new()
 	inv_items.name = "Items"
 	inv_notes = ItemList.new()
@@ -241,9 +257,9 @@ func _build_panels():
 	tabs.add_child(inv_items)
 	tabs.add_child(inv_notes)
 	hb.add_child(tabs)
-	inv_desc = _lbl("", 21)
+	inv_tabs = tabs
+	inv_desc = _lbl("", 28, UI.IVORY, false, false)
 	inv_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	inv_desc.custom_minimum_size = Vector2(380, 280)
 	inv_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(inv_desc)
 	inv_items.item_selected.connect(func(i):
@@ -252,67 +268,79 @@ func _build_panels():
 	inv_notes.item_selected.connect(func(i):
 		var id = inv_notes.get_item_metadata(i)
 		inv_desc.text = Game.NOTES[id][0] + "\n\n" + Game.NOTES[id][1])
-	iv.add_child(UI.button("Close", close_inventory, 200))
-	root.add_child(inv_panel)
+	iv.add_child(UI.button("Close", close_inventory, 300))
+	_centered(inv_panel)
 	# pause
 	pause_panel = PanelContainer.new()
 	pause_panel.visible = false
 	pause_box = VBoxContainer.new()
 	pause_box.add_theme_constant_override("separation", 10)
 	pause_panel.add_child(pause_box)
-	root.add_child(pause_panel)
+	_centered(pause_panel)
 
 func _fill_pause():
 	for c in pause_box.get_children(): c.queue_free()
-	pause_box.add_child(_lbl("PAUSED", 32, Color(0.8, 0.2, 0.2)))
-	pause_box.add_child(UI.button("Resume", close_pause))
-	pause_box.add_child(UI.button("Settings", _open_settings))
-	pause_box.add_child(UI.button("Restart from checkpoint", func():
-		close_pause()
-		restart_requested.emit()))
-	pause_box.add_child(UI.button("Quit to main menu", func():
-		close_pause()
-		menu_requested.emit()))
+	pause_box.add_child(_lbl("PAUSED", 56, Color(0.85, 0.2, 0.18), true, false))
+	pause_box.add_child(UI.button("Resume", close_pause, 560))
+	pause_box.add_child(UI.button("Settings", _open_settings, 560))
+	pause_box.add_child(UI.button("Controls", _open_controls, 560))
+	pause_box.add_child(UI.button("Restart from checkpoint", _pause_restart, 560))
+	pause_box.add_child(UI.button("Quit to main menu", _pause_quit, 560))
+
+func _pause_restart():
+	close_pause()
+	restart_requested.emit()
+
+func _pause_quit():
+	close_pause()
+	menu_requested.emit()
 
 func _open_settings():
 	for c in pause_box.get_children(): c.queue_free()
-	pause_box.add_child(UI.settings_panel(_fill_pause))
+	pause_box.add_child(UI.settings_panel(_fill_pause, _open_controls))
+
+func _open_controls():
+	if ctl_screen != null and is_instance_valid(ctl_screen): return
+	ctl_screen = UI.controls_screen(_fill_pause)
+	root.add_child(ctl_screen)
 
 # ------------------------------------------------------------ layout
 func _layout():
 	var vs = get_viewport().get_visible_rect().size
 	var S = Game.settings.ctl_size
 	var a = Game.settings.ctl_opacity
-	var lefty = Game.settings.lefty
-	for b in btns.values(): b.modulate.a = a
+	for n in btns.keys():
+		var b = btns[n]
+		var px = Game.TOUCH_DEF[n][1] * S
+		b.scale = Vector2.ONE
+		b.size = Vector2(px, px)
+		b.custom_minimum_size = Vector2(px, px)
+		var p = Game.touch_pos(n)
+		var c = Vector2(p.x * vs.x, p.y * vs.y)
+		b.position = Vector2(clamp(c.x - px / 2.0, 0.0, vs.x - px), clamp(c.y - px / 2.0, 0.0, vs.y - px))
+		b.modulate.a = a
+		var lb = b.get_child(0)
+		lb.add_theme_font_size_override("font_size", int(px * 0.34))
+	if crouch_on: btns["crouch"].modulate.a = 1.0
 	joy_base.modulate.a = a
 	joy_knob.modulate.a = a
-	var mx = (func(x): return (vs.x - x) if lefty else x)
-	var place = func(name, cx, cy):
-		var b = btns[name]
-		b.scale = Vector2(S, S)
-		b.pivot_offset = b.size / 2.0
-		b.position = Vector2(mx.call(cx) - b.size.x / 2.0, cy - b.size.y / 2.0)
-	place.call("interact", vs.x - 150 * S, vs.y - 150 * S)
-	place.call("sprint", vs.x - 300 * S, vs.y - 100 * S)
-	place.call("crouch", vs.x - 110 * S, vs.y - 310 * S)
-	place.call("light", vs.x - 270 * S, vs.y - 250 * S)
-	place.call("inv", vs.x - 150 * S, 55)
-	place.call("pause", vs.x - 60 * S, 55)
 	joy_base.visible = false
 	joy_knob.visible = false
 	joy_base.scale = Vector2(S, S)
 	joy_base.pivot_offset = joy_base.size / 2.0
-	prompt.size = Vector2(vs.x, 40)
-	prompt.position = Vector2(0, vs.y * 0.62)
-	root.get_node("dot").position = vs / 2.0 - Vector2(2, 2)
-	toast.size = Vector2(vs.x, 40)
-	toast.position = Vector2(0, 80)
-	var fs = [20, 24, 30][Game.settings.sub_size]
+	prompt.size = Vector2(vs.x, 50)
+	prompt.position = Vector2(0, vs.y * 0.55)
+	root.get_node("dot").position = vs / 2.0 - Vector2(3, 3)
+	toast.size = Vector2(vs.x, 50)
+	toast.position = Vector2(0, vs.y * 0.3)
+	objective.custom_minimum_size = Vector2(vs.x * 0.5, 0)
+	objective.size = Vector2(vs.x * 0.5, 40)
+	var fs = [26, 32, 40][Game.settings.sub_size]
 	sub.add_theme_font_size_override("font_size", fs)
-	sub_panel.custom_minimum_size = Vector2(min(vs.x * 0.7, 900), 0)
-	sub_panel.size = Vector2(min(vs.x * 0.7, 900), 50)
-	sub_panel.position = Vector2((vs.x - sub_panel.size.x) / 2.0, vs.y - 140)
+	var sw = min(vs.x * 0.8, 1100.0)
+	sub_panel.custom_minimum_size = Vector2(sw, 0)
+	sub_panel.size = Vector2(sw, 50)
+	sub_panel.position = Vector2((vs.x - sw) / 2.0, vs.y * 0.7)
 	stam.position = Vector2(vs.x / 2.0 - 100, vs.y - 24)
 	var lh = vs.y * 0.12
 	lb_top.size = Vector2(vs.x, lh)
@@ -320,10 +348,13 @@ func _layout():
 	lb_bot.position = Vector2(0, vs.y - lh)
 	card.size = vs
 	card.position = Vector2.ZERO
-	for p in [note_panel, inv_panel, pause_panel]:
-		p.position = vs / 2.0 - Vector2(380, 230)
-		p.size = Vector2(760, 40)
-	if not cutscene: lb_top.visible = false; lb_bot.visible = false
+	var pw = min(vs.x * 0.85, 1000.0)
+	note_scroll.custom_minimum_size = Vector2(pw, vs.y * 0.4)
+	inv_tabs.custom_minimum_size = Vector2(vs.x * 0.34, vs.y * 0.5)
+	inv_desc.custom_minimum_size = Vector2(vs.x * 0.42, vs.y * 0.5)
+	if not cutscene:
+		lb_top.visible = false
+		lb_bot.visible = false
 
 # ------------------------------------------------------------ API
 func consume(n):
@@ -409,6 +440,7 @@ func show_note(id):
 	if menu_open: return
 	note_title.text = Game.NOTES[id][0]
 	note_body.text = Game.NOTES[id][1]
+	note_scroll.scroll_vertical = 0
 	note_panel.visible = true
 	menu_open = true
 	_update_block()
@@ -456,17 +488,20 @@ func close_pause():
 # ------------------------------------------------------------ input
 func _unhandled_key_input(e):
 	if not e.pressed or e.echo: return
-	match e.keycode:
-		KEY_E: pressed["interact"] = true
-		KEY_F: pressed["light"] = true
-		KEY_TAB, KEY_I:
-			if inv_panel.visible: close_inventory()
-			else: open_inventory()
-		KEY_ESCAPE, KEY_P:
-			if pause_panel.visible: close_pause()
-			elif note_panel.visible: close_note()
-			elif inv_panel.visible: close_inventory()
-			else: open_pause()
+	if ctl_screen != null and is_instance_valid(ctl_screen): return
+	var k = e.keycode
+	if k == Game.key("interact"):
+		pressed["interact"] = true
+	elif k == Game.key("light"):
+		pressed["light"] = true
+	elif k == Game.key("items") or k == KEY_I:
+		if inv_panel.visible: close_inventory()
+		else: open_inventory()
+	elif k == Game.key("pause") or k == KEY_ESCAPE or k == KEY_P:
+		if pause_panel.visible: close_pause()
+		elif note_panel.visible: close_note()
+		elif inv_panel.visible: close_inventory()
+		else: open_pause()
 
 func _input(e):
 	if blocked: return
@@ -479,8 +514,8 @@ func _input(e):
 func _btn_at(p):
 	for k in btns.keys():
 		var b = btns[k]
-		var r = Rect2(b.global_position, b.size * b.scale)
-		if r.grow(14).has_point(p): return k
+		var r = Rect2(b.global_position, b.size)
+		if r.grow(10).has_point(p): return k
 	return ""
 
 func _down(idx, pos):

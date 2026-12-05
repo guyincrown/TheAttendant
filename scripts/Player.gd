@@ -59,7 +59,7 @@ func _ready():
 	flash.spot_angle_attenuation = 1.3
 	flash.light_energy = 3.2
 	flash.light_color = Color(1.0, 0.94, 0.82)
-	flash.shadow_enabled = Game.settings.quality >= 1
+	flash.shadow_enabled = Game.settings.quality >= 2
 	cam.add_child(flash)
 	cam.current = true
 
@@ -98,13 +98,13 @@ func _physics_process(delta):
 	var mv = Vector2.ZERO
 	if not blocked:
 		mv = hud.joy
-		if Input.is_key_pressed(KEY_W): mv.y -= 1
-		if Input.is_key_pressed(KEY_S): mv.y += 1
-		if Input.is_key_pressed(KEY_A): mv.x -= 1
-		if Input.is_key_pressed(KEY_D): mv.x += 1
+		if Input.is_key_pressed(Game.key("forward")): mv.y -= 1
+		if Input.is_key_pressed(Game.key("back")): mv.y += 1
+		if Input.is_key_pressed(Game.key("left")): mv.x -= 1
+		if Input.is_key_pressed(Game.key("right")): mv.x += 1
 		mv = mv.limit_length(1.0)
-		crouching = hud.crouch_on or Input.is_key_pressed(KEY_CTRL)
-	var want_sprint = (hud.sprint_held or Input.is_key_pressed(KEY_SHIFT)) and mv.length() > 0.2 and not crouching
+		crouching = hud.crouch_on or Input.is_key_pressed(Game.key("crouch"))
+	var want_sprint = (hud.sprint_held or Input.is_key_pressed(Game.key("run"))) and mv.length() > 0.2 and not crouching
 	if want_sprint and stamina > 0.04:
 		sprinting = true
 		stamina = max(0.0, stamina - delta * 0.2)

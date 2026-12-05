@@ -18,7 +18,23 @@ func mat(name, tint = Color.WHITE, scale = 0.25, rough = 0.85, metal = 0.0, nstr
 		m.normal_enabled = true
 		m.normal_texture = load(np)
 		m.normal_scale = nstr
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	cache[key] = m
+	return m
+
+# Cheap UV-mapped copy of a triplanar material. Used for the big batched meshes
+# (walls, floors, ceilings). Triplanar costs 3x the texture reads on a phone GPU.
+func to_uv(src):
+	var key = "uv_%d" % src.get_instance_id()
+	if cache.has(key): return cache[key]
+	if src.albedo_texture == null:
+		cache[key] = src
+		return src
+	var m = src.duplicate()
+	var sc = src.uv1_scale.x
+	m.uv1_triplanar = false
+	m.uv1_world_triplanar = false
+	m.uv1_scale = Vector3(sc, sc, 1.0)
 	cache[key] = m
 	return m
 

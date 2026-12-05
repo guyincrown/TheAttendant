@@ -293,10 +293,10 @@ func _patrol(delta):
 		path = level.path_between(global_position, tp)
 		timer = randf_range(2.5, 5.0)
 		if path.size() == 0: return
-	_follow(delta, 1.5 * aggression)
+	_follow(delta, 1.3 * aggression)
 
 func _investigate(delta):
-	if _follow(delta, 2.3 * aggression):
+	if _follow(delta, 2.0 * aggression):
 		state = "SEARCH"
 		timer = 5.0
 
@@ -340,7 +340,7 @@ func _chase(delta):
 		path = []
 		chase_ended.emit()
 		return
-	var sp = 4.3 * aggression
+	var sp = 3.8 * aggression
 	if level.room_of(global_position) == level.room_of(pp) and sight_t > 0.25:
 		var d = Vector3(pp.x - global_position.x, 0, pp.z - global_position.z)
 		global_position += d.normalized() * sp * delta
@@ -368,7 +368,7 @@ func _perceive(delta):
 	var d = ep.distance_to(pp)
 	var sees = false
 	if not player.hidden:
-		var maxd = 15.0 * (0.6 if player.crouching else 1.0)
+		var maxd = 12.0 * (0.55 if player.crouching else 1.0)
 		if player.flash_on: maxd *= 1.2
 		if d < maxd:
 			var to = Vector3(pp.x - ep.x, 0, pp.z - ep.z)

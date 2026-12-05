@@ -102,8 +102,11 @@ func _apply_settings():
 	e.glow_enabled = Game.settings.quality >= 2
 	e.glow_intensity = 0.6
 	if player and player.flash:
-		player.flash.shadow_enabled = Game.settings.quality >= 1
-	get_viewport().msaa_3d = Viewport.MSAA_2X if Game.settings.quality >= 2 else Viewport.MSAA_DISABLED
+		player.flash.shadow_enabled = Game.settings.quality >= 2
+	var vp = get_viewport()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = [0.6, 0.75, 1.0][clampi(int(Game.settings.quality), 0, 2)]
 
 func begin():
 	if Game.flag("intro_done"):
@@ -159,7 +162,7 @@ func _intro():
 	player.teleport(Vector3(6, 0.05, -3.4), PI)
 	_cut_end()
 	Game.set_flag("intro_done")
-	Game.set_objective("Enter the building.")
+	Game.set_objective("Go inside.")
 	Game.save_game("start")
 
 func _slam():
@@ -177,7 +180,7 @@ func _slam():
 	Sfx.play("door_locked", -4)
 	await _wait(1.2)
 	_sub("Nora: Fine. Another way out, then.", 3.0)
-	Game.set_objective("Find a way past Reception.")
+	Game.set_objective("Find a way out of Reception. Check the desk.")
 	_cp("reception")
 	busy = false
 
@@ -261,27 +264,30 @@ func _on_inter(obj):
 	match obj.kind:
 		"pickup":
 			match obj.id:
-				"admissions_key": Game.set_objective("Retrieve Ledger Vol. 9 from the Records Archive. Start by asking the Admissions Office.")
-				"records_key": Game.set_objective("Unlock the Records Archive (south of the Central Corridor).")
+				"admissions_key": Game.set_objective("Open the east door. Find the Records key in the Admissions Office.")
+				"records_key": Game.set_objective("Open the Records room (south side of the long corridor).")
 				"ledger":
-					Game.set_objective("Find a way to the sub-level. Search the building; keys do not stay where they belong.")
+					Game.set_objective("Find a way to the basement. Try the Dormitory (south of Reception).")
 					_sub("Nora: Daniel's name. Ward 3... and why is the last page fresh?", 4.0)
-				"laundry_key": Game.set_objective("Unlock the Laundry (Dormitory, south door).")
-				"sublevel_key": Game.set_objective("Unlock the Service Stair (Dormitory, west door) and descend.")
+				"laundry_key": Game.set_objective("Open the Laundry (south door of the Dormitory).")
+				"sublevel_key": Game.set_objective("Open the Service Stair (west door of the Dormitory) and go down.")
 				"red_fuse", "blue_fuse":
 					if Game.has_item("red_fuse") and Game.has_item("blue_fuse"):
-						Game.set_objective("Restore power at the generator, sub-level. Boiler first, then fuses.")
+						Game.set_objective("Go to the basement. Open the 3 boiler valves, then use the fuse panel in the Generator Room.")
 		"container":
 			if obj.gdata.get("item", "") != "":
 				match obj.gdata.item:
-					"records_key": Game.set_objective("Unlock the Records Archive (south of the Central Corridor).")
+					"records_key": Game.set_objective("Open the Records room (south side of the long corridor).")
 					"red_fuse", "blue_fuse":
 						if Game.has_item("red_fuse") and Game.has_item("blue_fuse"):
-							Game.set_objective("Restore power at the generator, sub-level. Boiler first, then fuses.")
+							Game.set_objective("Go to the basement. Open the 3 boiler valves, then use the fuse panel in the Generator Room.")
 		"door":
 			if obj.id == "d_dm_st" and obj.is_open and not Game.flag("went_down"):
 				Game.set_flag("went_down")
-				Game.set_objective("Find the fuses, restore power, and open the Sealed Ward.")
+				if Game.has_item("red_fuse") and Game.has_item("blue_fuse"):
+					Game.set_objective("Open the 3 boiler valves, then use the fuse panel in the Generator Room.")
+				else:
+					Game.set_objective("Find the red fuse (Staff Lounge) and the blue fuse (Records). Both are upstairs.")
 		"valve": _valve(obj)
 		"fuse_panel": _panel()
 		"final_card": _finale()
@@ -291,30 +297,25 @@ func _valve(obj):
 		Game.notify.emit("The pipes are quiet now.")
 		return
 	var n = obj.gdata.name
+	if valve_seq.has(n):
+		Game.notify.emit("That valve is already open.")
+		return
 	valve_seq.append(n)
 	Sfx.play("click", -2, "SFX", 0.7)
-	var want = ["FEED", "PRESSURE", "DRAIN"]
-	var i = valve_seq.size() - 1
-	if valve_seq[i] != want[i]:
-		valve_seq = []
-		Sfx.play("steam", -2)
-		Game.notify.emit("The pipes shudder. The valves spring back.")
-		player.shake = 0.8
-		if entity.state == "PATROL" or entity.state == "SEARCH":
-			entity.investigate(level.room_center("BR"))
-	elif valve_seq.size() == 3:
+	if valve_seq.size() >= 3:
 		Game.set_flag("boiler_ok")
 		Sfx.play("power_on", -6)
-		Game.notify.emit("Pressure holds. The generator will have feed.")
+		Game.notify.emit("All three valves open. The boiler is running.")
+		Game.set_objective("Use the fuse panel in the Generator Room.")
 	else:
-		Game.notify.emit("Valve turned: " + n)
+		Game.notify.emit("Valve opened (%d of 3)" % valve_seq.size())
 
 func _panel():
 	if Game.flag("power_on"):
 		Game.notify.emit("The panel hums.")
 		return
 	if not Game.flag("boiler_ok"):
-		Game.notify.emit("No feed pressure. The boiler first.")
+		Game.notify.emit("No power to the panel. Open the 3 boiler valves first.")
 		return
 	if not (Game.has_item("red_fuse") and Game.has_item("blue_fuse")):
 		Game.notify.emit("The panel needs two fuses: red and blue.")
@@ -325,9 +326,9 @@ func _panel():
 	Sfx.play("power_on", 2)
 	level.set_power(true)
 	player.shake = 1.0
-	Game.set_objective("Open the Sealed Ward (west end of the tunnel). Move quietly.")
+	Game.set_objective("Open the Sealed Ward at the end of the tunnel. Stay quiet.")
 	_sub("[Power surges through the building. Something heard it.]", 3.5)
-	entity.aggression = 1.15
+	entity.aggression = 1.05
 	entity.patrol_rooms = BASE_PATROL.duplicate()
 	await _wait(2.0)
 	if entity.state == "PATROL" or entity.state == "SEARCH":
@@ -373,7 +374,7 @@ func _finale():
 	await _wait(2.5)
 	Sfx.stop_loop("chase")
 	await hud.show_card("The Attendant does not hurt you.\nIt only never leaves.", 3.5).finished
-	await hud.show_card("THE ATTENDANT\nEPISODE 1", 3.0).finished
+	await hud.show_card("THE ATTENDANT\nSEASON 1", 3.0).finished
 	await hud.show_card("Daniel's bed is empty.\nYours is made.", 3.5).finished
 	Game.delete_save()
 	finished_episode.emit()

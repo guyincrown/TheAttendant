@@ -201,8 +201,9 @@ func _sb(key):
 func _flush(root):
 	for k in B.keys():
 		var mi = MeshInstance3D.new()
+		B[k].generate_tangents()
 		mi.mesh = B[k].commit()
-		mi.material_override = M[k]
+		mi.material_override = Tex.to_uv(M[k])
 		root.add_child(mi)
 	B = {}
 
@@ -215,7 +216,16 @@ func _add_box(st, c, s, basis = Basis.IDENTITY):
 			v.append(c + basis * (q * h))
 		for idx in [0, 1, 2, 0, 2, 3]:
 			st.set_normal(n)
+			st.set_uv(_uv(v[idx], n))
 			st.add_vertex(v[idx])
+
+func _uv(p, n):
+	var ax = absf(n.x)
+	var ay = absf(n.y)
+	var az = absf(n.z)
+	if ay >= ax and ay >= az: return Vector2(p.x, p.z)
+	if ax >= az: return Vector2(p.z, -p.y)
+	return Vector2(p.x, -p.y)
 
 func _xf(v, axis):
 	if axis == "x": return Vector3(v.y, -v.x, v.z)
@@ -238,17 +248,21 @@ func _add_cyl(st, c, rb, rt, h, axis = "y", segs = 14):
 		var tl = c + _xf(pt[i + 1], axis)
 		var tr = c + _xf(pt[i], axis)
 		var br = c + _xf(pb[i], axis)
+		var qn = (n0 + n1).normalized()
 		for pr in [[bl, n1], [tl, n1], [tr, n0], [bl, n1], [tr, n0], [br, n0]]:
 			st.set_normal(pr[1])
+			st.set_uv(_uv(pr[0], qn))
 			st.add_vertex(pr[0])
 		var up = _xf(Vector3(0, 1, 0), axis)
 		var ct = c + _xf(Vector3(0, h / 2.0, 0), axis)
 		var cb = c + _xf(Vector3(0, -h / 2.0, 0), axis)
 		for p in [ct, c + _xf(pt[i], axis), c + _xf(pt[i + 1], axis)]:
 			st.set_normal(up)
+			st.set_uv(_uv(p, up))
 			st.add_vertex(p)
 		for p in [cb, c + _xf(pb[i + 1], axis), c + _xf(pb[i], axis)]:
 			st.set_normal(-up)
+			st.set_uv(_uv(p, up))
 			st.add_vertex(p)
 
 func _col(body, c, sz, basis = Basis.IDENTITY):
@@ -398,8 +412,8 @@ func _make_lights(r, sty, top):
 	for i in range(nx):
 		for j in range(nz):
 			var p = Vector3(r.x + (i + 0.5) * cw, top - 0.3, r.z + (j + 0.5) * cd)
-			var rg = max(cw, cd) * 0.9 + 3.0
-			if r.kind == "atrium": rg = 20.0
+			var rg = max(cw, cd) * 0.75 + 2.5
+			if r.kind == "atrium": rg = 15.0
 			var dark = sty[7]
 			_light(arr, p, sty[4], sty[5], rg, sty[6], dark, true)
 			var fk = "fixture_off" if dark else "fixture"
@@ -421,7 +435,7 @@ func _light(arr, pos, color, energy, rng_, amb, power, _fix):
 	return L
 
 func _decals(r):
-	if Game.settings.quality == 0 or r.id == "ST" or r.kind == "court": return
+	if Game.settings.quality < 2 or r.id == "ST" or r.kind == "court": return
 	var n = clampi(int(r.w * r.d / 45.0), 1, 6)
 	for i in range(n):
 		var dc = Decal.new()
@@ -498,8 +512,9 @@ func _build_doorframes():
 				_add_box(st, c + Vector3(0, DH / 2.0, sg * (DW / 2.0 + 0.04)), Vector3(0.64, DH, 0.08))
 			_add_box(st, c + Vector3(0, DH + 0.04, 0), Vector3(0.64, 0.08, DW + 0.16))
 	var mi = MeshInstance3D.new()
+	st.generate_tangents()
 	mi.mesh = st.commit()
-	mi.material_override = M["trim"]
+	mi.material_override = Tex.to_uv(M["trim"])
 	add_child(mi)
 
 func _label(text, pos, rot_y, px = 0.005, color = Color(0.6, 0.05, 0.05), fsize = 64):
@@ -599,7 +614,11 @@ func update_visibility(rid):
 				q.append(n)
 	if rid == "RC": seen["FP"] = 1
 	for k in rooms.keys():
-		rooms[k].root.visible = seen.has(k)
+		var vis = seen.has(k)
+		rooms[k].root.visible = vis
+		var near = vis and seen[k] <= 1
+		for L in lights.get(k, []):
+			L.visible = near
 
 func set_power(on):
 	for rid in lights.keys():
@@ -1008,7 +1027,6 @@ func _p_chapel(r):
 	_win("E", 35.0, 1.4, 1.0, 3.2, "g_blu")
 	_cab(50.0, 21.65, Vector3(0, 0, 1), "hide", "ch_conf1", "", "", "wood", 0.9, 2.2)
 	_cab(56.5, 38.35, Vector3(0, 0, -1), "hide", "ch_conf2", "", "", "wood", 0.9, 2.2)
-	_pickup("laundry_key", Vector3(60.3, 1.06, 29.3))
 	_note("n_tape", Vector3(60.4, 1.05, 31.0))
 	_graffiti("THE BELL IS FOR HIM", Vector3(44.31, 1.9, 24.0), 90.0, 0.006)
 
@@ -1037,6 +1055,7 @@ func _p_dorm(r):
 	_b("metal", 5.5, 22.5, 2.4, 0.5, 0.8)
 	_cab(0.9, 22.9, Vector3(1, 0, 0), "hide", "dm_lock1", "", "", "metal", 0.7, 2.0)
 	_cab(11.1, 12.0, Vector3(-1, 0, 0), "hide", "dm_lock2", "", "", "metal", 0.7, 2.0)
+	_pickup("laundry_key", Vector3(5.5, 0.86, 22.5))
 	_graffiti("SHE MAKES THE BEDS", Vector3(5.0, 1.8, 23.69), 180.0)
 
 func _p_laundry(r):
@@ -1150,7 +1169,7 @@ func _p_gallery(r):
 		_cyl("conc", p.x, p.y, 0.4, 6.0, 0.0, false)
 	_bed(-74.2, 16.0, false, "fab_d", false)
 	_bed(-74.2, 20.0, false, "fab_w", false)
-	_root.add_child(_label("VANCE, DANIEL\nDISCHARGED (ATTENDED)", Vector3(-74.2, -2.9, 17.4), 0.0, 0.0028, Color(0.75, 0.72, 0.6), 48))
+	_root.add_child(_label("VANCE, DANIEL\nNEVER DISCHARGED", Vector3(-74.2, -2.9, 17.4), 0.0, 0.0028, Color(0.75, 0.72, 0.6), 48))
 	_light(lights[r.id], Vector3(-73.0, -2.5, 18.0), Color(1, 0.8, 0.5), 1.2, 7.0, 0.0, false, false)
 	var mi = MeshInstance3D.new()
 	var bm = BoxMesh.new()
