@@ -105,8 +105,10 @@ func _apply_settings():
 		player.flash.shadow_enabled = Game.settings.quality >= 2
 	var vp = get_viewport()
 	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [0.6, 0.75, 1.0][clampi(int(Game.settings.quality), 0, 2)]
+	var sc = [0.8, 0.9, 1.0][clampi(int(Game.settings.quality), 0, 2)]
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if sc < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.fsr_sharpness = 0.3
+	vp.scaling_3d_scale = sc
 
 func begin():
 	if Game.flag("intro_done"):
@@ -163,6 +165,7 @@ func _intro():
 	_cut_end()
 	Game.set_flag("intro_done")
 	Game.set_objective("Go inside.")
+	_sub("Left stick: walk. Drag the right side: look. Tap to use things. Push the stick all the way to run.", 7.0)
 	Game.save_game("start")
 
 func _slam():
@@ -267,9 +270,15 @@ func _on_inter(obj):
 				"admissions_key": Game.set_objective("Open the east door. Find the Records key in the Admissions Office.")
 				"records_key": Game.set_objective("Open the Records room (south side of the long corridor).")
 				"ledger":
-					Game.set_objective("Find a way to the basement. Try the Dormitory (south of Reception).")
+					Game.set_objective("Find 3 lost things: a shoe, a bell and a ribbon. Put them on the altar in the Chapel.")
 					_sub("Nora: Daniel's name. Ward 3... and why is the last page fresh?", 4.0)
-				"laundry_key": Game.set_objective("Open the Laundry (south door of the Dormitory).")
+				"shoe", "bell", "ribbon":
+					var got = 0
+					for k in ["shoe", "bell", "ribbon"]:
+						if Game.has_item(k) or Game.flag("placed_" + k): got += 1
+					Game.notify.emit("Lost things found: %d of 3" % got)
+					if got >= 3 and not Game.flag("altar_done"):
+						Game.set_objective("You have all 3. Put them on the altar in the Chapel.")
 				"sublevel_key": Game.set_objective("Open the Service Stair (west door of the Dormitory) and go down.")
 				"red_fuse", "blue_fuse":
 					if Game.has_item("red_fuse") and Game.has_item("blue_fuse"):
@@ -288,9 +297,35 @@ func _on_inter(obj):
 					Game.set_objective("Open the 3 boiler valves, then use the fuse panel in the Generator Room.")
 				else:
 					Game.set_objective("Find the red fuse (Staff Lounge) and the blue fuse (Records). Both are upstairs.")
+		"altar": _altar()
 		"valve": _valve(obj)
 		"fuse_panel": _panel()
 		"final_card": _finale()
+
+func _altar():
+	if Game.flag("altar_done"):
+		Game.notify.emit("The altar is quiet.")
+		return
+	for id in ["shoe", "bell", "ribbon"]:
+		if Game.has_item(id):
+			Game.remove_item(id)
+			Game.set_flag("placed_" + id)
+			Sfx.play("pickup", -2, "SFX", 0.7)
+	var placed = 0
+	for id in ["shoe", "bell", "ribbon"]:
+		if Game.flag("placed_" + id): placed += 1
+	if placed >= 3:
+		Game.set_flag("altar_done")
+		Game.add_item("sublevel_key")
+		Sfx.play("bell", -2)
+		player.shake = 0.8
+		Game.notify.emit("Something clicks. A key drops out.")
+		Game.set_objective("Open the Service Stair (west door of the Dormitory) and go down.")
+		_sub("[The altar opens. A cold key is inside.]", 3.5)
+	elif placed > 0:
+		Game.notify.emit("%d of 3 things put back." % placed)
+	else:
+		Game.notify.emit("You have nothing to put here yet.")
 
 func _valve(obj):
 	if Game.flag("boiler_ok"):

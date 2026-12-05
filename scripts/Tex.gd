@@ -35,6 +35,7 @@ func to_uv(src):
 	m.uv1_triplanar = false
 	m.uv1_world_triplanar = false
 	m.uv1_scale = Vector3(sc, sc, 1.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	cache[key] = m
 	return m
 

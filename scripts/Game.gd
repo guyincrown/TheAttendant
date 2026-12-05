@@ -19,6 +19,9 @@ const ITEMS = {
 	"blue_fuse": ["Blue Fuse", "Heavy ceramic fuse with a blue band."],
 	"ledger": ["Admissions Ledger, Vol. 9", "The book you came for. The last pages are in different handwriting."],
 	"laundry_key": ["Laundry Key", "Tag says LAUNDRY in neat handwriting."],
+	"shoe": ["Child's Shoe", "A small brown shoe. It is still damp."],
+	"bell": ["Brass Bell", "A little hand bell. It rings by itself when you pick it up."],
+	"ribbon": ["Black Ribbon", "A hair ribbon tied in a neat bow. Someone tied it recently."],
 	"sublevel_key": ["Basement Key", "Long, cold, and heavier than it looks."],
 }
 
@@ -30,9 +33,10 @@ const NOTES = {
 	"n_lounge": ["Whiteboard", "Blue fuse is in Records, in the crate with the old files.\nFuse panel is in the generator room, down in the basement.\n\nTurn on all three boiler valves first. Then the fuses.\nAsk Dennis. (Don't ask Dennis.)"],
 	"n_ledger1": ["Ledger Vol. 9 - loose page", "14 MAR 1998 - VANCE, DANIEL - age 17 - Ward 3\nAttended by: ________\n\nThe 'Attended by' column has been empty since 1996. Nobody remembers who stopped filling it in."],
 	"n_ledger2": ["Ledger Vol. 9 - loose page", "The Sealed Ward was never about keeping patients in. It was shut so visitors couldn't get in.\n\nThe visitors are the ones who end up staying."],
-	"n_kitchen": ["Cook's note", "Laundry key is in the Dormitory, on the table by the lockers. Sister Agnes left it there.\n\nSoup's on the left. Stay out of the pantry after eleven."],
+	"n_kitchen": ["Cook's note", "Sister Agnes left the little bell on the table. The children used to ring it at night.\n\nNobody rings it now. It rings anyway.\n\nSoup's on the left."],
+	"n_altar": ["Card on the altar", "THREE THINGS WERE TAKEN FROM THE CHILDREN.\nA SHOE. A BELL. A RIBBON.\n\nPUT THEM BACK.\nTHEN THE HOUSE WILL GIVE UP WHAT IT KEPT."],
 	"n_tape": ["Tape 4 - Dr. Ames", "It stands where the sick are. It doesn't hurt anyone. It just watches.\n\nI think it's waiting for one more patient. I asked what it wanted and it looked at the ward door like there was one more bed made up."],
-	"n_laundry": ["Laundry log", "Clean sheets show up folded and pressed at the sealed ward every night. Nobody here does the laundry.\n\nBasement key hangs on the hook behind washer 3."],
+	"n_laundry": ["Laundry log", "Clean sheets show up folded at the sealed ward every night. Nobody here does the laundry.\n\nThe sheets are always warm."],
 	"n_valve": ["Chalk on the boiler wall", "THREE VALVES.\nTURN THEM ALL.\nTHEN THE POWER."],
 	"n_gen": ["Panel label", "TO RESTORE POWER:\n1) Turn all three boiler valves\n2) Red fuse\n3) Blue fuse"],
 	"n_cold": ["Ledger Vol. 9 - final page", "After 2003 the entries keep going, in different handwriting.\n2019. 2021. 2024.\n\nThe last one is dated for a night that hasn't happened yet:\n\n'N. VANCE - expected.'"],
@@ -52,18 +56,20 @@ const KEY_LABELS = {
 }
 # Touch buttons: centre as a fraction of the screen, base radius in px
 const TOUCH_DEF = {
-	"interact": ["USE", 170], "sprint": ["RUN", 130], "crouch": ["DUCK", 120],
-	"light": ["LIGHT", 120], "inv": ["ITEMS", 100], "pause": ["II", 84],
+	"interact": ["USE", 170], "crouch": ["DUCK", 130],
+	"light": ["LIGHT", 120], "inv": ["BAG", 100], "pause": ["II", 84],
 }
+const JOY_DEF = ["MOVE", 210]
 const DEFAULT_TOUCH = {
-	"interact": [0.885, 0.74], "sprint": [0.77, 0.86], "crouch": [0.935, 0.50],
-	"light": [0.80, 0.60], "inv": [0.84, 0.10], "pause": [0.95, 0.10],
+	"interact": [0.87, 0.76], "crouch": [0.93, 0.50],
+	"light": [0.76, 0.66], "inv": [0.84, 0.10], "pause": [0.95, 0.10],
+	"joy": [0.14, 0.72],
 }
 
 var settings = {
 	"master": 0.9, "ambience": 0.8, "sfx": 0.9, "music": 0.7,
 	"sensitivity": 0.5, "invert": false, "shake": true, "brightness": 1.0,
-	"quality": 0, "subtitles": true, "sub_size": 1, "ctl_opacity": 0.7, "ctl_size": 1.0, "lefty": false,
+	"quality": 1, "subtitles": true, "sub_size": 1, "ctl_opacity": 0.7, "ctl_size": 1.0, "lefty": false,
 	"ver": 0, "keymap": {}, "ctl_pos": {}
 }
 var inventory = []
@@ -82,11 +88,11 @@ func load_settings():
 	if cf.load(SET_PATH) == OK:
 		for k in settings.keys():
 			settings[k] = cf.get_value("s", k, settings[k])
-	if int(settings.get("ver", 0)) < 2:
-		# older builds saved settings that were too heavy for most phones
-		settings["quality"] = 0
+	if int(settings.get("ver", 0)) < 3:
+		# new control layout and new graphics levels: start fresh
+		settings["quality"] = 1
 		settings["ctl_pos"] = {}
-		settings["ver"] = 2
+		settings["ver"] = 3
 	if typeof(settings.keymap) != TYPE_DICTIONARY: settings.keymap = {}
 	if typeof(settings.ctl_pos) != TYPE_DICTIONARY: settings.ctl_pos = {}
 
@@ -112,6 +118,11 @@ func set_key(action, code):
 			settings.keymap[a] = key(action)
 	settings.keymap[action] = code
 	apply_settings()
+
+func touch_list():
+	var d = TOUCH_DEF.duplicate()
+	d["joy"] = JOY_DEF
+	return d
 
 func touch_pos(name):
 	var p = settings.ctl_pos.get(name, DEFAULT_TOUCH[name])

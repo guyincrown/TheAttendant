@@ -55,7 +55,7 @@ const DD = [
 	["d_eh_p3", 44, 13.5, "x", 0.0, "", "EH", "P3", "WARD 3", "-x"],
 	["d_eh_ch", 44, 30, "x", 0.0, "", "EH", "CH", "CHAPEL", "-x"],
 	["d_rc_dm", 6, 10, "z", 0.0, "", "RC", "DM", "DORMITORY", "-z"],
-	["d_dm_ld", 6, 24, "z", 0.0, "laundry_key", "DM", "LD", "LAUNDRY", "-z"],
+	["d_dm_ld", 6, 24, "z", 0.0, "", "DM", "LD", "LAUNDRY", "-z"],
 	["d_dm_at", 12, 21.5, "x", 0.0, "", "DM", "AT", "", ""],
 	["d_ld_at", 12, 31, "x", 0.0, "", "LD", "AT", "", ""],
 	["d_dm_st", 0, 17, "x", 0.0, "sublevel_key", "DM", "ST", "SERVICE STAIR", "+x"],
@@ -718,6 +718,16 @@ func _item_mesh(id):
 	if id == "red_fuse" or id == "blue_fuse":
 		_add_cyl(st, Vector3.ZERO, 0.03, 0.03, 0.14, "z", 10)
 		mat = Tex.flat(Color(0.7, 0.1, 0.08) if id == "red_fuse" else Color(0.1, 0.22, 0.8), 0.4, 0.0, 0.4)
+	elif id == "shoe":
+		_add_box(st, Vector3.ZERO, Vector3(0.1, 0.06, 0.22))
+		mat = Tex.flat(Color(0.25, 0.12, 0.07), 0.8, 0.0, 0.15)
+	elif id == "bell":
+		_add_cyl(st, Vector3.ZERO, 0.055, 0.02, 0.1, "y", 12)
+		mat = Tex.flat(Color(0.85, 0.65, 0.2), 0.3, 0.8, 0.35)
+	elif id == "ribbon":
+		_add_box(st, Vector3.ZERO, Vector3(0.22, 0.01, 0.05))
+		_add_box(st, Vector3(0, 0.01, 0), Vector3(0.05, 0.03, 0.06))
+		mat = Tex.flat(Color(0.03, 0.03, 0.03), 0.9, 0.0, 0.2)
 	elif id == "ledger":
 		_add_box(st, Vector3.ZERO, Vector3(0.28, 0.06, 0.38))
 		mat = Tex.flat(Color(0.35, 0.06, 0.06), 0.6, 0.0, 0.25)
@@ -993,6 +1003,7 @@ func _p_kitchen(r):
 		_cyl("steel", 30.0 + i * 1.4, 13.0, 0.18, 0.18, 2.1, false)
 	_cab(39.2, 18.2, Vector3(-1, 0, 0), "hide", "kt_fridge", "", "", "steel", 0.9, 2.0)
 	_note("n_kitchen", Vector3(27.4, 0.97, 10.0))
+	_pickup("bell", Vector3(30.4, 0.98, 10.0))
 	_graffiti("SOUP IS ON THE LEFT", Vector3(27.0, 1.5, 7.31), 0.0)
 
 func _p_ward(r):
@@ -1007,6 +1018,7 @@ func _p_ward(r):
 	if r.id == "P2":
 		_wall_note("n_ward", Vector3(53.65, 1.4, z0 + 7.5), -90.0)
 	if r.id == "P3":
+		_pickup("ribbon", Vector3(53.2, 0.68, 10.75))
 		_root.add_child(_label("VANCE, D.", Vector3(53.69, 1.5, z0 + 1.8), -90.0, 0.004, Color(0.8, 0.78, 0.7)))
 		_graffiti("HE WAS NEVER\nALONE", Vector3(47.0, 1.8, z0 + 8.69), 180.0)
 	if r.id == "P1":
@@ -1028,6 +1040,8 @@ func _p_chapel(r):
 	_cab(50.0, 21.65, Vector3(0, 0, 1), "hide", "ch_conf1", "", "", "wood", 0.9, 2.2)
 	_cab(56.5, 38.35, Vector3(0, 0, -1), "hide", "ch_conf2", "", "", "wood", 0.9, 2.2)
 	_note("n_tape", Vector3(60.4, 1.05, 31.0))
+	_note("n_altar", Vector3(60.4, 1.05, 29.0))
+	_inter("altar", "altar", Vector3(60.4, 1.15, 30.0), Vector3(0.9, 0.4, 1.0), "Put things on the altar", null, 4)
 	_graffiti("THE BELL IS FOR HIM", Vector3(44.31, 1.9, 24.0), 90.0, 0.006)
 
 func _p_atrium(r):
@@ -1055,7 +1069,7 @@ func _p_dorm(r):
 	_b("metal", 5.5, 22.5, 2.4, 0.5, 0.8)
 	_cab(0.9, 22.9, Vector3(1, 0, 0), "hide", "dm_lock1", "", "", "metal", 0.7, 2.0)
 	_cab(11.1, 12.0, Vector3(-1, 0, 0), "hide", "dm_lock2", "", "", "metal", 0.7, 2.0)
-	_pickup("laundry_key", Vector3(5.5, 0.86, 22.5))
+	_pickup("shoe", Vector3(5.5, 0.88, 22.5))
 	_graffiti("SHE MAKES THE BEDS", Vector3(5.0, 1.8, 23.69), 180.0)
 
 func _p_laundry(r):
@@ -1068,7 +1082,6 @@ func _p_laundry(r):
 	_b("fab_w", 6.0, 37.8, 4.0, 0.03, 1.6, 0.9, false)
 	_b("fab_w", 10.4, 33.0, 0.03, 3.0, 1.6, 0.9, false)
 	_cab(11.0, 38.0, Vector3(-1, 0, 0), "hide", "ld_bin", "", "", "metal", 0.8, 1.2)
-	_pickup("sublevel_key", Vector3(0.7, 1.45, 31.1))
 	_note("n_laundry", Vector3(9.5, 0.7, 28.0))
 	_win("S", 5.0, 1.4, 1.2, 1.1)
 	_graffiti("THE SHEETS ARE WARM", Vector3(5.0, 1.8, 24.31), 0.0)

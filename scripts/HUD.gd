@@ -54,6 +54,11 @@ var ctl_screen = null
 var note_scroll = null
 var inv_tabs = null
 var centers = []
+var joy_center = Vector2(150, 400)
+var look_t0 = 0
+var look_p0 = Vector2.ZERO
+var look_moved = 0.0
+var item_bar = null
 
 func _ready():
 	layer = 10
@@ -150,8 +155,8 @@ func _build():
 	_ctl_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ctl_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_ctl_root)
-	joy_base = _circle(200, 0.35)
-	joy_knob = _circle(84, 0.7)
+	joy_base = _circle(210, 0.3)
+	joy_knob = _circle(88, 0.75)
 	_ctl_root.add_child(joy_base)
 	_ctl_root.add_child(joy_knob)
 	for n in Game.TOUCH_DEF.keys():
@@ -211,6 +216,48 @@ func _build():
 	death_lbl.modulate.a = 0.0
 	root.add_child(death_lbl)
 	_build_panels()
+	item_bar = HBoxContainer.new()
+	item_bar.add_theme_constant_override("separation", 8)
+	item_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(item_bar)
+	Game.items_changed.connect(_refresh_items)
+	_refresh_items()
+
+func _slot_w():
+	var vs = get_viewport().get_visible_rect().size
+	var n = max(1, Game.inventory.size())
+	return clamp(vs.x * 0.5 / n - 8.0, 84.0, 132.0)
+
+func _refresh_items():
+	if item_bar == null: return
+	for c in item_bar.get_children():
+		item_bar.remove_child(c)
+		c.queue_free()
+	var w = _slot_w()
+	for id in Game.inventory:
+		var b = Button.new()
+		b.text = Game.ITEMS[id][0].get_slice(",", 0).to_upper()
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(w, 100)
+		b.add_theme_font_override("font", UI.head())
+		b.add_theme_font_size_override("font_size", 28)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, UI.sbox(Color(0.06, 0.045, 0.04, 0.95), Color(0.8, 0.6, 0.2), 3, 6))
+		var iid = id
+		b.pressed.connect(func(): Game.notify.emit(Game.ITEMS[iid][0] + ": " + Game.ITEMS[iid][1]))
+		item_bar.add_child(b)
+	_place_items()
+
+func _place_items():
+	if item_bar == null: return
+	var vs = get_viewport().get_visible_rect().size
+	var n = item_bar.get_child_count()
+	var w = _slot_w()
+	for c in item_bar.get_children(): c.custom_minimum_size.x = w
+	var total = n * (w + 8.0) - 8.0
+	item_bar.size = Vector2(max(total, 1.0), 100)
+	item_bar.position = Vector2((vs.x - total) / 2.0, vs.y - 124.0)
 
 func _centered(panel):
 	var cc = CenterContainer.new()
@@ -322,12 +369,21 @@ func _layout():
 		var lb = b.get_child(0)
 		lb.add_theme_font_size_override("font_size", int(px * 0.34))
 	if crouch_on: btns["crouch"].modulate.a = 1.0
+	var jpx = Game.JOY_DEF[1] * S
+	var jp = Game.touch_pos("joy")
+	joy_center = Vector2(clamp(jp.x * vs.x, jpx / 2.0, vs.x - jpx / 2.0), clamp(jp.y * vs.y, jpx / 2.0, vs.y - jpx / 2.0))
+	joy_base.scale = Vector2.ONE
+	joy_base.size = Vector2(jpx, jpx)
+	joy_base.custom_minimum_size = Vector2(jpx, jpx)
+	joy_base.position = joy_center - joy_base.size / 2.0
+	joy_knob.size = Vector2(jpx * 0.42, jpx * 0.42)
+	joy_knob.custom_minimum_size = joy_knob.size
+	if joy_idx == -1: joy_knob.position = joy_center - joy_knob.size / 2.0
 	joy_base.modulate.a = a
 	joy_knob.modulate.a = a
-	joy_base.visible = false
-	joy_knob.visible = false
-	joy_base.scale = Vector2(S, S)
-	joy_base.pivot_offset = joy_base.size / 2.0
+	joy_base.visible = not cutscene
+	joy_knob.visible = not cutscene
+	_place_items()
 	prompt.size = Vector2(vs.x, 50)
 	prompt.position = Vector2(0, vs.y * 0.55)
 	root.get_node("dot").position = vs / 2.0 - Vector2(3, 3)
@@ -378,6 +434,7 @@ func set_hiding(b):
 func set_cutscene(b):
 	cutscene = b
 	_ctl_root.visible = not b
+	if item_bar != null: item_bar.visible = not b
 	prompt.visible = not b
 	root.get_node("dot").visible = not b
 	lb_top.visible = b
@@ -519,6 +576,8 @@ func _btn_at(p):
 	return ""
 
 func _down(idx, pos):
+	if item_bar != null and item_bar.get_child_count() > 0 and item_bar.get_global_rect().grow(6).has_point(pos):
+		return
 	var k = _btn_at(pos)
 	if k != "":
 		btn_touch[idx] = k
@@ -528,45 +587,47 @@ func _down(idx, pos):
 			"crouch":
 				crouch_on = not crouch_on
 				btns["crouch"].modulate.a = 1.0 if crouch_on else Game.settings.ctl_opacity
-			"sprint": sprint_held = true
 			"inv": open_inventory()
 			"pause": open_pause()
 		return
 	var vs = get_viewport().get_visible_rect().size
-	var left_side = pos.x < vs.x * 0.45
-	if Game.settings.lefty: left_side = pos.x > vs.x * 0.55
+	# the half of the screen that holds the stick controls walking, the other half looks
+	var left_side = (pos.x < vs.x * 0.5) == (joy_center.x < vs.x * 0.5)
 	if left_side and joy_idx == -1:
 		joy_idx = idx
-		joy_origin = pos
-		var S = Game.settings.ctl_size
-		joy_base.visible = true
-		joy_knob.visible = true
-		joy_base.position = pos - joy_base.size / 2.0
-		joy_knob.position = pos - joy_knob.size / 2.0
+		joy_origin = joy_center
+		_move(idx, pos, Vector2.ZERO)
 	elif (not left_side) and look_idx == -1:
 		look_idx = idx
+		look_t0 = Time.get_ticks_msec()
+		look_p0 = pos
+		look_moved = 0.0
 
 func _move(idx, pos, rel):
 	if idx == joy_idx:
-		var S = Game.settings.ctl_size
-		var rad = 80.0 * S
+		var rad = joy_base.size.x * 0.5
 		var v = (pos - joy_origin) / rad
 		if v.length() > 1.0: v = v.normalized()
-		joy = v if v.length() > 0.12 else Vector2.ZERO
-		joy_knob.position = joy_origin + v * rad - joy_knob.size / 2.0
+		joy = v if v.length() > 0.15 else Vector2.ZERO
+		# pushing the stick all the way out makes you run
+		sprint_held = v.length() > 0.97
+		joy_knob.position = joy_origin + v * rad * 0.6 - joy_knob.size / 2.0
 	elif idx == look_idx:
 		look_acc += rel
+		look_moved += rel.length()
 
 func _up(idx):
 	if idx == joy_idx:
 		joy_idx = -1
 		joy = Vector2.ZERO
-		joy_base.visible = false
-		joy_knob.visible = false
+		sprint_held = false
+		joy_knob.position = joy_center - joy_knob.size / 2.0
 	elif idx == look_idx:
 		look_idx = -1
+		# a quick tap on the right side uses whatever you are looking at
+		if Time.get_ticks_msec() - look_t0 < 280 and look_moved < 25.0:
+			pressed["interact"] = true
 	if btn_touch.has(idx):
-		if btn_touch[idx] == "sprint": sprint_held = false
 		btn_touch.erase(idx)
 
 func _process(delta):

@@ -20,14 +20,14 @@ def save_a(name, rgb):
     Image.fromarray((np.clip(rgb, 0, 1) * 255).astype('uint8')).save(R + name + '_a.png', optimize=True)
 
 def save_n(name, h, k):
-    h = blur(h, 0.7)
+    h = blur(h, 1.1)
     gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k
     l = np.sqrt(gx**2 + gy**2 + 1)
     n = np.stack([-gx / l, gy / l, 1 / l], -1) * .5 + .5
     Image.fromarray((n * 255).astype('uint8')).save(R + name + '_n.png', optimize=True)
 
 def grain(n, seed, amt):  # fine film-like grain, keeps surfaces from looking flat/plastic
-    return (np.random.default_rng(seed).normal(0, 1, (n, n)) * amt)
+    return (np.random.default_rng(seed).normal(0, 1, (n, n)) * amt * 0.2)
 
 def cracks(n, seed, thr=0.012, scale=1.0):
     a = blur(fn(n, 2.6, seed), 1.5)

@@ -165,7 +165,7 @@ func _open_editor():
 	hint.position.y = 20
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hint)
-	var hint2 = UI.label("Move stick: touch anywhere on the left half\nLook: drag anywhere on the right half", 24, Color(0.65, 0.6, 0.55))
+	var hint2 = UI.label("Walk: touch the left side.  Look: drag the right side.\nTap the right side to use things.  Push the stick to the edge to run.", 24, Color(0.65, 0.6, 0.55))
 	hint2.position = Vector2(40, vs.y * 0.42)
 	hint2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hint2)
@@ -187,8 +187,9 @@ func _place_handles():
 	handles = {}
 	var vs = _vs()
 	var S = Game.settings.ctl_size
-	for n in Game.TOUCH_DEF.keys():
-		var d = Game.TOUCH_DEF[n]
+	var defs = Game.touch_list()
+	for n in defs.keys():
+		var d = defs[n]
 		var h = UI.touch_button(d[0], d[1] * S)
 		var p = Game.touch_pos(n)
 		h.position = Vector2(p.x * vs.x, p.y * vs.y) - h.size / 2.0

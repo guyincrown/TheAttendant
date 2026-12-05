@@ -180,7 +180,7 @@ static func settings_panel(on_close, on_controls = null):
 			Game.apply_settings())
 		row.add_child(sl)
 		list.add_child(row)
-	var opts = [["Graphics", "quality", ["Low (fastest)", "Medium", "High"]], ["Subtitle size", "sub_size", ["Small", "Normal", "Large"]]]
+	var opts = [["Graphics", "quality", ["Fast", "Normal", "Sharp"]], ["Subtitle size", "sub_size", ["Small", "Normal", "Large"]]]
 	for o in opts:
 		var row = HBoxContainer.new()
 		row.add_child(_row_label(o[0], lw))

@@ -109,7 +109,7 @@ func _show_menu():
 		menu.add_child(UI.button("Quit", func(): get_tree().quit(), 440))
 	for b in menu.get_children(): b.custom_minimum_size.y = bh
 	var v = Label.new()
-	v.text = "Season 1  -  v1.1"
+	v.text = "Season 1  -  v1.2"
 	v.add_theme_font_size_override("font_size", 24)
 	v.modulate.a = 0.6
 	v.position = Vector2(vs.x - 260, vs.y - 44)
